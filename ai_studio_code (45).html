@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Station ID Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<style>
+:root{
+  --bg:#f0f4f3;--card:#ffffff;--tx:#14241e;--muted:#5b6e66;--line:#d2ded9;
+  --ac:#0d6851;--ac2:#14866a;--red:#b3261e;--amber:#b45309;--blue:#1d4ed8;
+  --soft:#e8f3ef;color-scheme:light
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#0f1614;--card:#17221e;--tx:#e6efeb;--muted:#98aba3;--line:#2d3d36;
+    --ac:#1f8a6e;--ac2:#27a584;--red:#d94a42;--amber:#f59e0b;--blue:#60a5fa;
+    --soft:#1e312b;color-scheme:dark
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);color:var(--tx);font:14.5px/1.45 system-ui,'Noto Sans Devanagari',sans-serif}
+main{max-width:1240px;margin:auto}
+header{
+  background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff;
+  padding:16px 20px;border-radius:12px;margin-bottom:14px;
+  display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;
+  box-shadow:0 6px 20px rgba(13,104,81,.18)
+}
+h1{margin:0;font-size:23px;letter-spacing:.2px}
+.sub{opacity:.9;font-size:13.5px;margin-top:2px}
+.pill{
+  background:rgba(255,255,255,.18);padding:6px 12px;border-radius:99px;
+  font-size:13px;font-weight:600;backdrop-filter:blur(4px)
+}
+h2{margin:0 0 12px;font-size:16.5px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+section.card{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:16px;margin-bottom:14px;box-shadow:0 2px 8px rgba(0,0,0,.04)
+}
+#dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:14px}
+.stat{
+  background:var(--card);border:1px solid var(--line);border-top:4px solid var(--ac);
+  border-radius:10px;padding:12px 14px;box-shadow:0 2px 8px rgba(0,0,0,.04)
+}
+.stat.r{border-top-color:#15803d}
+.stat.u{border-top-color:var(--blue)}
+.stat.l{border-top-color:var(--amber)}
+.stat span{display:block;color:var(--muted);font-size:13px}
+.stat b{display:block;font-size:28px;margin-top:4px;line-height:1.1}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+label{display:block;font-size:13.5px;font-weight:600;color:var(--tx)}
+label .req{color:var(--red)}
+input:not([type=checkbox]),select{
+  display:block;width:100%;padding:8px 10px;margin-top:4px;
+  border:1px solid var(--line);border-radius:6px;background:var(--card);
+  color:var(--tx);font:inherit;font-weight:400
+}
+input:focus,select:focus{outline:2px solid var(--ac);outline-offset:-1px}
+.caps{text-transform:uppercase}
+.wide{grid-column:span 2}
+@media(max-width:540px){.wide{grid-column:span 1}}
+button{
+  padding:8px 14px;border:0;border-radius:6px;background:var(--ac);
+  color:#fff;font:inherit;font-weight:600;cursor:pointer;transition:opacity .15s
+}
+button:hover{opacity:.92}
+button.del{background:var(--red)}
+button.sec{background:#5c6b64}
+button.out{background:var(--soft);color:var(--ac);border:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.row>input:not([type=checkbox]),.row>select{width:auto;flex:1;min-width:170px;margin:0}
+.chk{display:inline-flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;padding:6px 10px;background:var(--soft);border-radius:6px}
+.wrap{overflow-x:auto;margin-top:10px;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:13.5px}
+th,td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:8px 10px;text-align:left}
+th:last-child,td:last-child{border-right:0}
+th{background:var(--soft);font-weight:700;position:sticky;top:0}
+tbody tr:nth-child(even){background:rgba(127,127,127,.04)}
+tbody tr:hover{background:var(--soft)}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:700}
+.tag.R{background:#dcfce7;color:#166534}
+.tag.U{background:#dbeafe;color:#1e40af}
+.tag.LSK{background:#fef3c7;color:#92400e}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+#msg{margin-top:10px;font-size:13.5px;font-weight:600;color:var(--ac)}
+#modalBg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;padding:16px;z-index:99}
+#modalBg.open{display:flex}
+#modalBox{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:10px;max-width:420px;width:100%;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.28)}
+#modalBox p{margin:0 0 16px;line-height:1.5}
+#toast{position:fixed;bottom:16px;right:16px;background:var(--tx);color:var(--card);padding:10px 14px;border-radius:8px;display:none;z-index:100;max-width:90vw;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <h1>स्टेशन आईडी डैशबोर्ड (Station ID)</h1>
+    <div class="sub">CSC / आधार सेवा केंद्र — स्टेशन आईडी प्रबंधन प्रणाली</div>
+  </div>
+  <div class="pill" id="saveBadge">✔ तैयार</div>
+</header>
+
+<div id="dash"></div>
+
+<section class="card">
+  <h2><span id="formTitle">नई स्टेशन एंट्री</span></h2>
+  <form id="form">
+    <div class="grid" id="inputs"></div>
+    <div id="datalists"></div>
+    <div class="row">
+      <button type="submit" id="saveBtn">स्टेशन जोड़ें</button>
+      <button type="button" class="sec" onclick="edit=-1;drawForm()">फ़ॉर्म साफ़ करें</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>सेव, Excel, CSV और बैकअप</h2>
+  <div class="row">
+    <label class="chk"><input type="checkbox" id="auto"> ऑटो सेव</label>
+    <button type="button" onclick="save()">मैन्युअल सेव</button>
+    <button type="button" onclick="excel(false)">Excel डाउनलोड</button>
+    <button type="button" class="out" onclick="excel(true)">ब्लैंक Excel डाउनलोड</button>
+    <button type="button" class="out" onclick="$('impFile').click()">Excel / CSV इम्पोर्ट</button>
+    <input id="impFile" type="file" accept=".xlsx,.csv" hidden onchange="importFile(this)">
+    <button type="button" class="out" onclick="downloadCSV()">CSV डाउनलोड</button>
+    <button type="button" class="sec" onclick="backup()">बैकअप लें</button>
+    <button type="button" class="sec" onclick="$('resFile').click()">बैकअप रिस्टोर</button>
+    <input id="resFile" type="file" accept=".json" hidden onchange="restore(this)">
+  </div>
+  <div id="msg" role="status"></div>
+</section>
+
+<section class="card">
+  <h2>फ़ील्ड जोड़ें या हटाएँ</h2>
+  <div class="row">
+    <input id="fname" placeholder="नए फ़ील्ड का नाम">
+    <input id="fopts" placeholder="ड्रॉपडाउन विकल्प, कॉमा से (वैकल्पिक)">
+    <button type="button" onclick="addField()">फ़ील्ड जोड़ें</button>
+  </div>
+  <div class="row">
+    <select id="delSel"></select>
+    <button type="button" class="del" onclick="delField()">फ़ील्ड हटाएँ</button>
+  </div>
+</section>
+
+<section class="card">
+  <h2>स्टेशन आईडी सूची <span class="pill" style="background:var(--soft);color:var(--ac)" id="listCount">0</span></h2>
+  <div class="row" style="margin-top:0">
+    <input id="search" placeholder="Name, CSC ID, Station Id, User Code, Mobile या Address से खोजें" oninput="drawTable()">
+    <select id="blkFilter" onchange="drawTable()" style="max-width:210px"><option value="">सभी Block</option></select>
+    <select id="typeFilter" onchange="drawTable()" style="max-width:170px">
+      <option value="">सभी R/U/LSK</option>
+      <option value="R">R (Rural)</option>
+      <option value="U">U (Urban)</option>
+      <option value="LSK">LSK</option>
+    </select>
+  </div>
+  <div class="wrap"><table id="table"></table></div>
+</section>
+</main>
+
+<div id="modalBg" role="dialog" aria-modal="true">
+  <div id="modalBox">
+    <p id="modalTxt"></p>
+    <div class="row" style="justify-content:flex-end;margin-top:0">
+      <button type="button" class="sec" id="modalNo">रद्द करें</button>
+      <button type="button" class="del" id="modalYes">हाँ, जारी रखें</button>
+    </div>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+const KEY='station_id_dashboard_v1';
+const DEF=[
+  {n:'District',req:1,dl:['KABIRDHAM']},
+  {n:'Block',req:1,dl:['KAWARDHA','BODLA','PANDARIYA','SAHASPUR LOHARA']},
+  {n:'CSC ID',req:1},
+  {n:'Location Id'},
+  {n:'Name',req:1},
+  {n:'Mobile No.',t:'tel',req:1},
+  {n:'Mail Id',t:'email'},
+  {n:'R/U/LSK',o:['R','U','LSK'],req:1},
+  {n:'AADHAR CENTER Address',wide:1},
+  {n:'Station Id',req:1},
+  {n:'User Code'}
+];
+
+let S={fields:DEF.map(f=>({...f})),rows:[],auto:true};
+let edit=-1,dirty=false,broken=false,toastTimer=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const today=()=>new Date().toLocaleDateString('en-CA');
+const isEmailField=f=>f.t==='email'||/\b(e-?mail|mail)\b/i.test(f.n)||/mail\s*id/i.test(f.n);
+const exportVal=(f,v)=>{
+  const s=String(v??'').trim();
+  return s&&!isEmailField(f)?s.toUpperCase():s;
+};
+
+function badge(t){$('saveBadge').textContent=t}
+function msg(t){
+  $('msg').textContent=t;
+  const toast=$('toast');
+  toast.textContent=t;
+  toast.style.display='block';
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>toast.style.display='none',3500);
+}
+
+function askConfirm(text,onYes){
+  $('modalTxt').textContent=text;
+  $('modalBg').classList.add('open');
+  const close=()=>{
+    $('modalBg').classList.remove('open');
+    $('modalYes').onclick=null;
+    $('modalNo').onclick=null;
+  };
+  $('modalYes').onclick=()=>{close();onYes();};
+  $('modalNo').onclick=close;
+}
+$('modalBg').onclick=e=>{if(e.target===$('modalBg'))$('modalNo').click()};
+
+function writeStore(){
+  try{
+    localStorage.setItem(KEY,JSON.stringify(S));
+    dirty=broken=false;
+    const tm=new Date().toLocaleTimeString();
+    badge('✔ सेव: '+tm);
+    msg('✔ सेव हो गया: '+tm);
+  }catch(e){
+    badge('⚠ सेव विफल');
+    msg('⚠ ब्राउज़र में सेव नहीं हो सका। बैकअप डाउनलोड कर लें।');
+  }
+}
+
+function save(){
+  if(broken){
+    askConfirm('पुराना सेव डेटा पढ़ा नहीं जा सका। उसके ऊपर नया डेटा सेव करें?',writeStore);
+    return;
+  }
+  writeStore();
+}
+
+function changed(){
+  dirty=true;
+  if(S.auto&&!broken)writeStore();
+  else{
+    badge('● सेव बाकी है');
+    msg('● बदलाव हुए हैं — मैन्युअल सेव करें');
+  }
+}
+
+function drawForm(){
+  const r=S.rows[edit]||{};
+  let dls='';
+  $('inputs').innerHTML=S.fields.map((f,i)=>{
+    const v=r[f.n]??'',a=`name="f${i}" ${f.req?'required':''}`;
+    const cls=!isEmailField(f)?'class="caps"':'';
+    let ctrl='';
+    if(f.o&&f.o.length){
+      ctrl=`<select ${a} ${cls}>${(f.o.length>1?['',...f.o]:f.o).map(o=>`<option value="${esc(o)}" ${o===v?'selected':''}>${esc(o||'-- चुनें --')}</option>`).join('')}</select>`;
+    }else{
+      const listAttr=f.dl&&f.dl.length?`list="dl_${i}"`:'';
+      if(listAttr)dls+=`<datalist id="dl_${i}">${f.dl.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`;
+      const telAttr=f.t==='tel'?'pattern="[6-9][0-9]{9}" maxlength="10" title="10 अंकों का मोबाइल नंबर"':'';
+      ctrl=`<input ${a} ${cls} ${listAttr} type="${esc(f.t||'text')}" value="${esc(v)}" ${telAttr}>`;
+    }
+    return `<label class="${f.wide?'wide':''}">${esc(f.n)}${f.req?' <span class="req">*</span>':''}${ctrl}</label>`;
+  }).join('');
+  $('datalists').innerHTML=dls;
+  $('formTitle').textContent=edit<0?'नई स्टेशन एंट्री':`एंट्री एडिट करें (S.No. ${edit+1})`;
+  $('saveBtn').textContent=edit<0?'स्टेशन जोड़ें':'अपडेट करें';
+}
+
+function drawFilters(){
+  const curBlk=$('blkFilter').value;
+  const blocks=[...new Set(S.rows.map(r=>String(r.Block||'').trim().toUpperCase()).filter(Boolean))].sort();
+  $('blkFilter').innerHTML='<option value="">सभी Block</option>'+blocks.map(b=>`<option value="${esc(b)}" ${b===curBlk?'selected':''}>${esc(b)}</option>`).join('');
+}
+
+function drawDash(){
+  const cnt=t=>S.rows.filter(r=>String(r['R/U/LSK']||'').toUpperCase()===t).length;
+  const blocks=new Set(S.rows.map(r=>String(r.Block||'').trim().toUpperCase()).filter(Boolean)).size;
+  const cards=[
+    ['कुल स्टेशन ID',S.rows.length,''],
+    ['आज की एंट्री',S.rows.filter(r=>r._d===today()).length,''],
+    ['Rural (R)',cnt('R'),'r'],
+    ['Urban (U)',cnt('U'),'u'],
+    ['LSK केंद्र',cnt('LSK'),'l'],
+    ['सक्रिय Block',blocks,'']
+  ];
+  $('dash').innerHTML=cards.map(([l,v,c])=>`<div class="stat ${c}"><span>${l}</span><b>${v}</b></div>`).join('');
+}
+
+function drawTable(){
+  drawDash();
+  const q=$('search').value.trim().toLowerCase();
+  const blk=$('blkFilter').value.trim().toUpperCase();
+  const typ=$('typeFilter').value.trim().toUpperCase();
+
+  const filtered=S.rows.map((r,i)=>({r,i})).filter(({r})=>{
+    if(blk&&String(r.Block||'').trim().toUpperCase()!==blk)return false;
+    if(typ&&String(r['R/U/LSK']||'').trim().toUpperCase()!==typ)return false;
+    if(!q)return true;
+    return S.fields.some(f=>String(r[f.n]??'').toLowerCase().includes(q));
+  });
+
+  $('listCount').textContent=`${filtered.length} / ${S.rows.length}`;
+  const head='<thead><tr><th>S.No.</th>'+S.fields.map(f=>`<th>${esc(f.n)}</th>`).join('')+'<th>Action</th></tr></thead>';
+  if(!filtered.length){
+    $('table').innerHTML=head+`<tbody><tr><td colspan="${S.fields.length+2}" class="empty">कोई स्टेशन एंट्री नहीं मिली</td></tr></tbody>`;
+    return;
+  }
+  const body=filtered.map(({r,i})=>
+    `<tr><td>${i+1}</td>`+
+    S.fields.map(f=>{
+      const val=exportVal(f,r[f.n]);
+      if(f.n==='R/U/LSK'&&['R','U','LSK'].includes(val))return `<td><span class="tag ${esc(val)}">${esc(val)}</span></td>`;
+      return `<td>${esc(val)}</td>`;
+    }).join('')+
+    `<td><button type="button" onclick="editRow(${i})">Edit</button> <button type="button" class="del" onclick="delRow(${i})">Delete</button></td></tr>`
+  ).join('');
+  $('table').innerHTML=head+'<tbody>'+body+'</tbody>';
+}
+
+function redraw(){
+  drawForm();
+  drawFilters();
+  drawTable();
+  $('delSel').innerHTML=S.fields.map((f,i)=>`<option value="${i}">${esc(f.n)}</option>`).join('');
+}
+
+function normalizeFields(){
+  S.fields=S.fields.map(f=>f.o&&!isEmailField(f)?{...f,o:f.o.map(x=>String(x).trim().toUpperCase()).filter(Boolean)}:f);
+}
+
+function normalizeRow(r){
+  S.fields.forEach(f=>{
+    if(r[f.n]!==undefined&&r[f.n]!==null){
+      r[f.n]=exportVal(f,r[f.n]);
+    }
+  });
+  return r;
+}
+
+function commitRow(r){
+  normalizeRow(r);
+  const wasEdit=edit>=0;
+  if(wasEdit)S.rows[edit]=r;else S.rows.push(r);
+  edit=-1;
+  changed();
+  redraw();
+  if(!S.auto||broken)msg(wasEdit?'✔ एंट्री अपडेट हो गई':'✔ नई स्टेशन एंट्री जुड़ गई');
+}
+
+$('form').onsubmit=e=>{
+  e.preventDefault();
+  const r=edit<0?{_d:today()}:{...S.rows[edit]};
+  S.fields.forEach((f,i)=>r[f.n]=e.target.elements['f'+i].value.trim());
+  normalizeRow(r);
+  const dup=S.rows.some((x,i)=>i!==edit&&['Station Id','CSC ID','Mobile No.'].some(k=>r[k]&&x[k]&&String(x[k]).trim().toLowerCase()===r[k].toLowerCase()));
+  if(dup){
+    askConfirm('यह Station Id, CSC ID या Mobile No. पहले से दर्ज है। फिर भी सेव करें?',()=>commitRow(r));
+    return;
+  }
+  commitRow(r);
+};
+
+function editRow(i){edit=i;drawForm();$('form').scrollIntoView({behavior:'smooth'})}
+
+function delRow(i){
+  if(i<0||i>=S.rows.length)return;
+  const st=S.rows[i]['Station Id']||S.rows[i].Name||`S.No. ${i+1}`;
+  askConfirm(`क्या आप "${st}" की एंट्री हटाना चाहते हैं?`,()=>{
+    S.rows.splice(i,1);
+    edit=-1;
+    changed();
+    redraw();
+    msg('✔ एंट्री हटा दी गई');
+  });
+}
+
+function addField(){
+  const n=$('fname').value.trim();
+  const rawOpts=$('fopts').value.split(',').map(x=>x.trim()).filter(Boolean);
+  if(!n)return msg('⚠ फ़ील्ड का नाम लिखें');
+  if(n==='_d'||n.toLowerCase()==='s.no.'||S.fields.some(f=>f.n.toLowerCase()===n.toLowerCase()))return msg('⚠ यह फ़ील्ड पहले से है');
+  const opts=!isEmailField({n})?rawOpts.map(x=>x.toUpperCase()):rawOpts;
+  S.fields.push(DEF.find(f=>f.n.toLowerCase()===n.toLowerCase())||(opts.length?{n,o:opts}:{n}));
+  $('fname').value=$('fopts').value='';
+  changed();redraw();
+  msg('✔ नया फ़ील्ड जुड़ गया');
+}
+
+function delField(){
+  const i=+$('delSel').value,f=S.fields[i];
+  if(!f)return;
+  if(S.fields.length<=1)return msg('⚠ कम से कम एक फ़ील्ड रहना आवश्यक है');
+  askConfirm(`"${f.n}" फ़ील्ड हटाएँ?`,()=>{
+    S.fields.splice(i,1);
+    edit=-1;
+    changed();redraw();
+    msg('✔ फ़ील्ड हटा दिया गया');
+  });
+}
+
+function colWidth(name){
+  if(name==='AADHAR CENTER Address')return 36;
+  if(name==='Mail Id'||name==='Name')return 26;
+  if(name==='District'||name==='Block'||name==='CSC ID'||name==='Station Id')return 18;
+  return 15;
+}
+
+async function excel(blankOnly=false){
+  if(!window.ExcelJS)return msg('⚠ Excel डाउनलोड के लिए इंटरनेट चालू करके पेज दोबारा खोलें।');
+  const isBlank=blankOnly||S.rows.length===0;
+  const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Station ID');
+  const headers=['S.No.',...S.fields.map(f=>f.n)];
+  const hRow=ws.addRow(headers);
+  hRow.height=24;
+  hRow.eachCell(cell=>{
+    cell.font={bold:true,color:{argb:'FFFFFFFF'}};
+    cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF0D6851'}};
+    cell.alignment={vertical:'middle',horizontal:'center'};
+    cell.border={top:{style:'thin'},left:{style:'thin'},bottom:{style:'thin'},right:{style:'thin'}};
+  });
+  ws.getColumn(1).width=8;
+
+  if(isBlank){
+    const ls=wb.addWorksheet('Lists',{state:'hidden'});
+    const last=500;
+    let listCol=0;
+    S.fields.forEach((f,i)=>{
+      ws.getColumn(i+2).width=colWidth(f.n);
+      if(!f.o||!f.o.length)return;
+      listCol++;
+      f.o.forEach((opt,idx)=>{ls.getCell(idx+1,listCol).value=exportVal(f,opt)});
+      const letter=ls.getColumn(listCol).letter;
+      const ref=`Lists!$${letter}$1:$${letter}$${f.o.length}`;
+      for(let n=2;n<=last;n++){
+        ws.getCell(n,i+2).dataValidation={type:'list',allowBlank:true,showErrorMessage:true,formulae:[ref]};
+      }
+    });
+    const buf=await wb.xlsx.writeBuffer();
+    dl(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`Station_ID_Blank_${today()}.xlsx`);
+    msg('✔ ब्लैंक Excel शीट डाउनलोड हो गई');
+  }else{
+    S.rows.forEach((r,i)=>{
+      const row=ws.addRow([i+1,...S.fields.map(f=>exportVal(f,r[f.n]))]);
+      row.eachCell({includeEmpty:true},cell=>{
+        cell.border={top:{style:'thin',color:{argb:'FFD2DED9'}},left:{style:'thin',color:{argb:'FFD2DED9'}},bottom:{style:'thin',color:{argb:'FFD2DED9'}},right:{style:'thin',color:{argb:'FFD2DED9'}}};
+        cell.alignment={vertical:'middle'};
+      });
+    });
+    S.fields.forEach((f,i)=>{ws.getColumn(i+2).width=colWidth(f.n)});
+    const buf=await wb.xlsx.writeBuffer();
+    dl(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`Station_ID_${today()}.xlsx`);
+    msg('✔ Excel शीट डाउनलोड हो गई (Mail Id को छोड़कर सभी एंट्री CAPITAL में)');
+  }
+}
+
+function cellVal(cell){
+  const v=cell?.value;
+  if(v===null||v===undefined)return '';
+  if(typeof v==='object'){
+    if(v instanceof Date)return v.toLocaleDateString('en-CA');
+    if(v.error)return '';
+    if(Array.isArray(v.richText))return v.richText.map(x=>x.text||'').join('').trim();
+    if(v.text!==undefined)return String(v.text).trim();
+    if(v.result!==undefined)return v.result instanceof Date?v.result.toLocaleDateString('en-CA'):String(v.result).trim();
+  }
+  return String(v).trim();
+}
+
+function parseCSV(text){
+  const rows=[];let row=[],cur='',q=false;
+  text=text.replace(/^\uFEFF/,'');
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){
+      if(c==='"'&&text[i+1]==='"'){cur+='"';i++;}
+      else if(c==='"'){q=false;}
+      else cur+=c;
+    }else{
+      if(c==='"')q=true;
+      else if(c===','){row.push(cur.trim());cur='';}
+      else if(c==='\r'||c==='\n'){
+        if(c==='\r'&&text[i+1]==='\n')i++;
+        row.push(cur.trim());
+        if(row.some(Boolean))rows.push(row);
+        row=[];cur='';
+      }else cur+=c;
+    }
+  }
+  row.push(cur.trim());
+  if(row.some(Boolean))rows.push(row);
+  return rows;
+}
+
+function finishImport(rows){
+  if(!rows.length)return msg('⚠ फ़ाइल में कोई डेटा एंट्री नहीं मिली।');
+  const seenSt=new Set(S.rows.map(x=>String(x['Station Id']||'').trim().toLowerCase()).filter(Boolean));
+  const seenCsc=new Set(S.rows.map(x=>String(x['CSC ID']||'').trim().toLowerCase()).filter(Boolean));
+  const seenMob=new Set(S.rows.map(x=>String(x['Mobile No.']||'').trim().toLowerCase()).filter(Boolean));
+  const fresh=[];
+  rows.forEach(r=>{
+    normalizeRow(r);
+    const st=String(r['Station Id']||'').toLowerCase();
+    const cs=String(r['CSC ID']||'').toLowerCase();
+    const mo=String(r['Mobile No.']||'').toLowerCase();
+    if((st&&seenSt.has(st))||(cs&&seenCsc.has(cs))||(mo&&seenMob.has(mo)))return;
+    if(st)seenSt.add(st);
+    if(cs)seenCsc.add(cs);
+    if(mo)seenMob.add(mo);
+    fresh.push(r);
+  });
+  const dupCount=rows.length-fresh.length;
+
+  const addRows=list=>{
+    S.rows.push(...list);
+    edit=-1;
+    changed();
+    redraw();
+    msg(`✔ ${list.length} स्टेशन एंट्री इम्पोर्ट हो गईं`);
+  };
+
+  if(dupCount===0){
+    addRows(rows);
+  }else if(fresh.length>0){
+    askConfirm(`${rows.length} एंट्री मिलीं, जिनमें ${dupCount} (Station Id / CSC ID / Mobile) पहले से मौजूद हैं। डुप्लीकेट छोड़कर ${fresh.length} नई एंट्री जोड़ें?`,()=>addRows(fresh));
+  }else{
+    askConfirm(`फ़ाइल की सभी ${rows.length} एंट्री पहले से मौजूद हैं। फिर भी दोबारा जोड़ें?`,()=>addRows(rows));
+  }
+}
+
+async function importFile(input){
+  const file=input.files[0];input.value='';
+  if(!file)return;
+  const name=file.name.toLowerCase();
+  try{
+    if(name.endsWith('.csv')){
+      const grid=parseCSV(await file.text());
+      if(grid.length<2)return msg('⚠ CSV फ़ाइल में कोई डेटा एंट्री नहीं मिली।');
+      const colMap=[];
+      grid[0].forEach((h,idx)=>{
+        const k=h.trim().toLowerCase();
+        if(!k||k==='s.no.'||k==='s.no'||k==='sno'||k==='sr.no.')return;
+        const f=S.fields.find(x=>x.n.toLowerCase().trim()===k);
+        if(f)colMap.push({idx,field:f});
+      });
+      if(!colMap.length)return msg('⚠ CSV के कॉलम फ़ॉर्मेट से मेल नहीं खाते।');
+      const rows=[];
+      for(let r=1;r<grid.length;r++){
+        const obj={_d:today()};let hasData=false;
+        colMap.forEach(({idx,field})=>{
+          const val=exportVal(field,grid[r][idx]);
+          if(val)hasData=true;
+          obj[field.n]=val;
+        });
+        if(!hasData)continue;
+        S.fields.forEach(f=>{if(obj[f.n]===undefined)obj[f.n]='';});
+        rows.push(obj);
+      }
+      finishImport(rows);
+      return;
+    }
+
+    if(!window.ExcelJS)return msg('⚠ Excel इम्पोर्ट के लिए इंटरनेट चालू करके पेज दोबारा खोलें।');
+    const wb=new ExcelJS.Workbook();
+    await wb.xlsx.load(await file.arrayBuffer());
+    const ws=wb.getWorksheet('Station ID')||wb.worksheets.find(s=>s.state!=='hidden')||wb.worksheets[0];
+    if(!ws)return msg('⚠ Excel फ़ाइल में कोई शीट नहीं मिली।');
+
+    const colMap=[];
+    ws.getRow(1).eachCell((cell,colNumber)=>{
+      const k=cellVal(cell).toLowerCase();
+      if(!k||k==='s.no.'||k==='s.no'||k==='sno'||k==='sr.no.')return;
+      const f=S.fields.find(x=>x.n.toLowerCase().trim()===k);
+      if(f)colMap.push({col:colNumber,field:f});
+    });
+    if(!colMap.length)return msg('⚠ Excel के कॉलम फ़ॉर्मेट से मेल नहीं खाते।');
+
+    const rows=[];
+    for(let r=2;r<=ws.rowCount;r++){
+      const row=ws.getRow(r);
+      const obj={_d:today()};let hasData=false;
+      colMap.forEach(({col,field})=>{
+        const val=exportVal(field,cellVal(row.getCell(col)));
+        if(val)hasData=true;
+        obj[field.n]=val;
+      });
+      if(!hasData)continue;
+      S.fields.forEach(f=>{if(obj[f.n]===undefined)obj[f.n]='';});
+      rows.push(obj);
+    }
+    finishImport(rows);
+  }catch(e){
+    msg('⚠ फ़ाइल पढ़ी नहीं जा सकी। सही .xlsx या .csv फ़ाइल चुनें।');
+  }
+}
+
+function csvCell(v){
+  const s=String(v??'');
+  return /[",\r\n]/.test(s)?`"${s.replace(/"/g,'""')}"`:s;
+}
+function downloadCSV(){
+  const headers=['S.No.',...S.fields.map(f=>f.n)];
+  const lines=[headers.map(csvCell).join(',')];
+  S.rows.forEach((r,i)=>lines.push([i+1,...S.fields.map(f=>exportVal(f,r[f.n]))].map(csvCell).join(',')));
+  dl(new Blob(['\uFEFF'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'}),`Station_ID_${today()}.csv`);
+  msg('✔ CSV फ़ाइल डाउनलोड हो गई (Mail Id को छोड़कर सभी एंट्री CAPITAL में)');
+}
+
+function dl(blob,name){
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download=name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+function backup(){
+  dl(new Blob([JSON.stringify(S)],{type:'application/json'}),`Station_ID_Backup_${today()}.json`);
+  msg('✔ बैकअप फ़ाइल डाउनलोड हो गई');
+}
+
+function restore(input){
+  const file=input.files[0];input.value='';
+  if(!file)return;
+  file.text().then(t=>{
+    const d=JSON.parse(t);
+    if(!Array.isArray(d.fields)||!Array.isArray(d.rows))throw 0;
+    askConfirm('मौजूदा डेटा हटकर बैकअप का डेटा आ जाएगा। जारी रखें?',()=>{
+      S=d;normalizeFields();S.rows.forEach(normalizeRow);edit=-1;broken=false;writeStore();
+      $('auto').checked=!!S.auto;redraw();
+    });
+  }).catch(()=>msg('⚠ यह सही बैकअप फ़ाइल नहीं है'));
+}
+
+try{
+  const s=localStorage.getItem(KEY);
+  if(s)S=JSON.parse(s);
+}catch(e){
+  broken=true;S.auto=false;
+  badge('⚠ डेटा त्रुटि');
+  msg('⚠ पुराना सेव डेटा नहीं पढ़ा जा सका। बैकअप रिस्टोर करें।');
+}
+normalizeFields();
+S.rows.forEach(normalizeRow);
+$('auto').checked=!!S.auto;
+$('auto').onchange=e=>{S.auto=e.target.checked;save()};
+window.onbeforeunload=()=>dirty?true:undefined;
+redraw();
+</script>
+</body>
+</html>
